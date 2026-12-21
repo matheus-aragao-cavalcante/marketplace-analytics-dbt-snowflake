@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="260" viewBox="0 0 1080 260" role="img" aria-label="Kestrelloom Market Analytics Engineering Banner (light)">
+<defs>
+  <linearGradient id="hero-bg-light" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FAF8F5"/>
+    <stop offset="100%" stop-color="#F3EFE9"/>
+  </linearGradient>
+  <linearGradient id="accent-bar-light" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#C2553D"/>
+    <stop offset="65%" stop-color="#C2553D"/>
+    <stop offset="100%" stop-color="#1E5B70"/>
+  </linearGradient>
+</defs>
+<style>
+  @keyframes pulseBar {
+    0%, 100% { transform: scaleX(0.45); opacity: 0.75; }
+    50% { transform: scaleX(1.0); opacity: 1; }
+  }
+  @keyframes dashFlow {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes subtleLift {
+    0%, 100% { opacity: 0.88; }
+    50% { opacity: 1; }
+  }
+  @keyframes beacon {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+  .accent-pulse {
+    transform-origin: 44px 134px;
+    animation: pulseBar 4.5s ease-in-out infinite;
+  }
+  .flow-line {
+    stroke: #C2553D;
+    stroke-width: 2;
+    stroke-dasharray: 6 6;
+    animation: dashFlow 1.6s linear infinite;
+  }
+  .stage-box {
+    animation: subtleLift 3.8s ease-in-out infinite;
+  }
+  .beacon {
+    animation: beacon 2.4s ease-in-out infinite;
+  }
+</style>
+<rect width="1080" height="260" rx="16" fill="url(#hero-bg-light)" stroke="#DFD7CC" stroke-width="1.5"/>
+<rect x="0" y="0" width="1080" height="5" rx="2.5" fill="url(#accent-bar-light)"/>
+
+<!-- Brand mark (woven loom diamond) -->
+<g transform="translate(44, 34)">
+  <rect x="0" y="0" width="44" height="44" rx="11" fill="#C2553D"/>
+  <path d="M22 9 L35 22 L22 35 L9 22 Z" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+  <path d="M15 22 L29 22 M22 15 L22 29" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+</g>
+
+<text x="104" y="54" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="1.6" fill="#C2553D">KESTRELLOOM MARKET  ·  MARKETPLACE ANALYTICS</text>
+<text x="104" y="92" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="34" font-weight="800" fill="#132238">Two-Sided Marketplace Analytics</text>
+<text x="44" y="120" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#4B5D73">dbt Core 1.12 + Snowflake Semantic View &amp; DMFs + DuckDB local/CI  ·  Effective-dated take rates, SCD2 seller health &amp; cohorts</text>
+<rect x="44" y="132" width="160" height="4" rx="2" fill="#C2553D" class="accent-pulse"/>
+
+<!-- Right status pill -->
+<rect x="646" y="34" width="390" height="32" rx="16" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.2"/>
+<circle cx="666" cy="50" r="4.5" fill="#217A53" class="beacon"/>
+<text x="680" y="54.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.4" fill="#132238">20 MODELS  ·  242 DATA TESTS  ·  5 UNIT TESTS  ·  6 CONTRACTS</text>
+
+<line x1="216" y1="198" x2="249" y2="198" class="flow-line" style="animation-delay:0.00s"/><g class="stage-box" style="animation-delay:0.00s"><rect x="44" y="172" width="172" height="52" rx="10" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.4"/><rect x="44" y="172" width="5" height="52" rx="2.5" fill="#C2553D"/><text x="62" y="195" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#132238">11 Raw Seeds</text><text x="62" y="213" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#4B5D73">Synthetic 24M</text></g><line x1="421" y1="198" x2="454" y2="198" class="flow-line" style="animation-delay:0.35s"/><g class="stage-box" style="animation-delay:0.35s"><rect x="249" y="172" width="172" height="52" rx="10" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.4"/><rect x="249" y="172" width="5" height="52" rx="2.5" fill="#C2553D"/><text x="267" y="195" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#132238">11 Staging</text><text x="267" y="213" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#4B5D73">Casts &amp; Rules</text></g><line x1="626" y1="198" x2="659" y2="198" class="flow-line" style="animation-delay:0.70s"/><g class="stage-box" style="animation-delay:0.70s"><rect x="454" y="172" width="172" height="52" rx="10" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.4"/><rect x="454" y="172" width="5" height="52" rx="2.5" fill="#C2553D"/><text x="472" y="195" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#132238">SCD2 + Fee Join</text><text x="472" y="213" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#4B5D73">Range &amp; History</text></g><line x1="831" y1="198" x2="864" y2="198" class="flow-line" style="animation-delay:1.05s"/><g class="stage-box" style="animation-delay:1.05s"><rect x="659" y="172" width="172" height="52" rx="10" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.4"/><rect x="659" y="172" width="5" height="52" rx="2.5" fill="#C2553D"/><text x="677" y="195" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#132238">6 Marts</text><text x="677" y="213" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#4B5D73">Enforced Contracts</text></g><g class="stage-box" style="animation-delay:1.40s"><rect x="864" y="172" width="172" height="52" rx="10" fill="#FFFFFF" stroke="#DFD7CC" stroke-width="1.4"/><rect x="864" y="172" width="5" height="52" rx="2.5" fill="#C2553D"/><text x="882" y="195" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#132238">Semantic Layer</text><text x="882" y="213" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" fill="#4B5D73">MetricFlow + SV</text></g>
+</svg>

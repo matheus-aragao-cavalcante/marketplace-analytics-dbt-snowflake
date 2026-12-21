@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# dbt build artifacts & local DuckDB warehouse
+target/
+dbt_packages/
+logs/
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+
+# Generated synthetic seed CSVs (regenerated via data_gen/generate.py)
+seeds/*.csv
+
+# Local secrets
+.env
+*.p8
+*.pem
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

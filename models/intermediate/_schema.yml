@@ -1,0 +1,73 @@
+models:
+  - name: int_order_items_enriched
+    description: >-
+      Non-cancelled order items enriched with effective-dated category take rates
+      (range join on order_date), proportional fee reversals on refunds, and
+      seller/buyer dimensions.
+    columns:
+      - name: order_item_id
+        description: Unique order line-item identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Parent order identifier.
+        data_tests: [not_null]
+      - name: fee_schedule_id
+        description: Effective-dated fee schedule record matched on order_date.
+        data_tests: [not_null]
+      - name: applied_take_rate
+        description: Commission take rate valid on order_date for the item category.
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: gmv_cents
+        description: Line-item gross merchandise value in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: platform_fee_cents
+        description: Commission fee in integer USD cents before refund reversals.
+        data_tests: [not_null, non_negative]
+      - name: refund_cents
+        description: Total refunded merchandise value for the item in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: net_revenue_cents
+        description: Platform fee net of proportional fee reversal in integer USD cents.
+        data_tests: [not_null, non_negative]
+
+  - name: int_seller_tier_history
+    description: >-
+      Continuous, non-overlapping SCD Type 2 seller tier intervals unifying
+      historical seller_tier_changes with ongoing YAML snapshot observations
+      from snap_seller_tiers.
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [seller_id, valid_from]
+    columns:
+      - name: seller_id
+        description: Unique seller identifier.
+        data_tests: [not_null]
+      - name: seller_tier
+        description: Seller tier active during [valid_from, valid_to).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [new, standard, star, at_risk]
+      - name: valid_from
+        description: Inclusive UTC start timestamp of the SCD2 tier window.
+        data_tests: [not_null]
+      - name: valid_to
+        description: Exclusive UTC end timestamp of the SCD2 tier window (9999-12-31 for current).
+        data_tests: [not_null]
+      - name: is_current_tier
+        description: True when this interval is the seller's active tier.
+        data_tests: [not_null]
+      - name: source_origin
+        description: Provenance of the tier record (historical_log or snapshot).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [historical_log, snapshot]

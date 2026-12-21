@@ -1,0 +1,134 @@
+unit_tests:
+  - name: fee_schedule_range_join_picks_exact_boundary_rate
+    description: >-
+      Verifies that items ordered on the last day of an old fee interval receive
+      the old take rate, items on the first day of a new interval receive the new
+      take rate, refunds reverse commission proportionally, and cancelled orders
+      are excluded.
+    model: int_order_items_enriched
+    given:
+      - input: ref('stg_kestrelloom__order_items')
+        rows:
+          - {order_item_id: ITM-1, order_id: ORD-1, listing_id: L1, category: ceramics, quantity: 1, unit_price_cents: 10000, item_gmv_cents: 10000}
+          - {order_item_id: ITM-2, order_id: ORD-2, listing_id: L1, category: ceramics, quantity: 2, unit_price_cents: 5000, item_gmv_cents: 10000}
+          - {order_item_id: ITM-3, order_id: ORD-3, listing_id: L1, category: ceramics, quantity: 1, unit_price_cents: 10000, item_gmv_cents: 10000}
+      - input: ref('stg_kestrelloom__orders')
+        rows:
+          - {order_id: ORD-1, buyer_id: B1, seller_id: S1, order_created_at: '2025-12-31 22:00:00', order_date: '2025-12-31', order_month: '2025-12-01', order_status: completed}
+          - {order_id: ORD-2, buyer_id: B1, seller_id: S1, order_created_at: '2026-01-01 01:00:00', order_date: '2026-01-01', order_month: '2026-01-01', order_status: partially_refunded}
+          - {order_id: ORD-3, buyer_id: B1, seller_id: S1, order_created_at: '2026-01-02 10:00:00', order_date: '2026-01-02', order_month: '2026-01-01', order_status: cancelled}
+      - input: ref('stg_kestrelloom__sellers')
+        rows:
+          - {seller_id: S1, region: midwest, primary_category: ceramics}
+      - input: ref('stg_kestrelloom__buyers')
+        rows:
+          - {buyer_id: B1, region: northeast, acquisition_channel: organic}
+      - input: ref('stg_kestrelloom__fee_schedule')
+        rows:
+          - {fee_schedule_id: FEE-001, category: ceramics, take_rate: 0.1200, effective_from: '2024-01-01', effective_to: '2025-12-31'}
+          - {fee_schedule_id: FEE-002, category: ceramics, take_rate: 0.1300, effective_from: '2026-01-01', effective_to: '2099-12-31'}
+      - input: ref('stg_kestrelloom__refunds')
+        rows:
+          - {refund_id: RFD-1, order_id: ORD-2, order_item_id: ITM-2, refund_amount_cents: 5000, reason_code: damaged_in_transit}
+    expect:
+      rows:
+        - {order_item_id: ITM-1, fee_schedule_id: FEE-001, applied_take_rate: 0.1200, gmv_cents: 10000, platform_fee_cents: 1200, refund_cents: 0, net_revenue_cents: 1200, is_damaged_in_transit_refund: false}
+        - {order_item_id: ITM-2, fee_schedule_id: FEE-002, applied_take_rate: 0.1300, gmv_cents: 10000, platform_fee_cents: 1300, refund_cents: 5000, net_revenue_cents: 650, is_damaged_in_transit_refund: true}
+
+  - name: cancelled_orders_excluded_and_repeat_buyer_flagged
+    description: >-
+      Verifies that cancelled orders are excluded from fct_orders and do not
+      increment buyer_order_number, while the second valid order is flagged as a
+      repeat order with the original first_order_month preserved.
+    model: fct_orders
+    given:
+      - input: ref('stg_kestrelloom__orders')
+        rows:
+          - {order_id: ORD-1, buyer_id: B1, seller_id: S1, order_created_at: '2026-01-10 10:00:00', order_date: '2026-01-10', order_month: '2026-01-01', order_status: completed, shipping_cents: 500}
+          - {order_id: ORD-2, buyer_id: B1, seller_id: S1, order_created_at: '2026-02-05 12:00:00', order_date: '2026-02-05', order_month: '2026-02-01', order_status: cancelled, shipping_cents: 500}
+          - {order_id: ORD-3, buyer_id: B1, seller_id: S1, order_created_at: '2026-02-14 15:00:00', order_date: '2026-02-14', order_month: '2026-02-01', order_status: completed, shipping_cents: 500}
+      - input: ref('fct_order_items')
+        rows:
+          - {order_item_id: ITM-1, order_id: ORD-1, category: ceramics, quantity: 1, gmv_cents: 5000, platform_fee_cents: 650, refund_cents: 0, net_revenue_cents: 650, is_damaged_in_transit_refund: false}
+          - {order_item_id: ITM-2, order_id: ORD-3, category: ceramics, quantity: 2, gmv_cents: 8000, platform_fee_cents: 1040, refund_cents: 0, net_revenue_cents: 1040, is_damaged_in_transit_refund: false}
+      - input: ref('stg_kestrelloom__sellers')
+        rows:
+          - {seller_id: S1, region: midwest}
+      - input: ref('stg_kestrelloom__payments')
+        rows:
+          - {order_id: ORD-1, payment_type: captured, amount_cents: 5500, payment_status: settled}
+          - {order_id: ORD-3, payment_type: captured, amount_cents: 8500, payment_status: settled}
+      - input: ref('stg_kestrelloom__shipments')
+        rows:
+          - {order_id: ORD-1, carrier: usps, shipped_at: '2026-01-11 10:00:00', delivered_at: '2026-01-14 10:00:00', is_late: false}
+          - {order_id: ORD-3, carrier: regional_parcel, shipped_at: '2026-02-19 10:00:00', delivered_at: '2026-02-24 10:00:00', is_late: true}
+      - input: ref('stg_kestrelloom__reviews')
+        rows:
+          - {order_id: ORD-1, rating: 5}
+    expect:
+      rows:
+        - {order_id: ORD-1, buyer_order_number: 1, first_order_month: '2026-01-01', is_repeat_order: false, gmv_usd: 50.00, is_late_shipment: false, review_rating: 5}
+        - {order_id: ORD-3, buyer_order_number: 2, first_order_month: '2026-01-01', is_repeat_order: true, gmv_usd: 80.00, is_late_shipment: true, review_rating: null}
+
+  - name: seller_tier_history_merges_backfill_and_snapshot_scd2
+    description: >-
+      Verifies that int_seller_tier_history stitches historical tier transitions
+      with YAML snapshot rows into continuous, non-overlapping SCD2 windows
+      without duplicating the boundary timestamp.
+    model: int_seller_tier_history
+    given:
+      - input: ref('stg_kestrelloom__seller_tier_changes')
+        rows:
+          - {seller_id: S1, tier: new, effective_at: '2025-01-01 00:00:00'}
+          - {seller_id: S1, tier: standard, effective_at: '2025-04-01 00:00:00'}
+          - {seller_id: S1, tier: at_risk, effective_at: '2026-10-15 00:00:00'}
+      - input: ref('snap_seller_tiers')
+        rows:
+          - {seller_id: S1, current_tier: at_risk, dbt_valid_from: '2026-10-15 00:00:00', dbt_valid_to: '9999-12-31 00:00:00'}
+    expect:
+      rows:
+        - {seller_id: S1, seller_tier: new, valid_from: '2025-01-01 00:00:00', valid_to: '2025-04-01 00:00:00', is_current_tier: false, source_origin: historical_log}
+        - {seller_id: S1, seller_tier: standard, valid_from: '2025-04-01 00:00:00', valid_to: '2026-10-15 00:00:00', is_current_tier: false, source_origin: historical_log}
+        - {seller_id: S1, seller_tier: at_risk, valid_from: '2026-10-15 00:00:00', valid_to: '9999-12-31 00:00:00', is_current_tier: true, source_origin: snapshot}
+
+  - name: seller_health_score_penalizes_late_shipments_and_refunds
+    description: >-
+      Verifies the composite 0-100 seller health score weights, band thresholds
+      (healthy vs critical), and month-end SCD2 seller tier lookup.
+    model: mart_seller_health
+    given:
+      - input: ref('fct_orders')
+        rows:
+          - {order_id: O1, seller_id: S_GOOD, order_month: '2026-10-01', gmv_cents: 10000, refund_cents: 0, is_late_shipment: false, has_damaged_in_transit_refund: false, review_rating: 5}
+          - {order_id: O2, seller_id: S_GOOD, order_month: '2026-10-01', gmv_cents: 10000, refund_cents: 0, is_late_shipment: false, has_damaged_in_transit_refund: false, review_rating: 5}
+          - {order_id: O3, seller_id: S_RISK, order_month: '2026-10-01', gmv_cents: 10000, refund_cents: 10000, is_late_shipment: true, has_damaged_in_transit_refund: true, review_rating: 1}
+          - {order_id: O4, seller_id: S_RISK, order_month: '2026-10-01', gmv_cents: 10000, refund_cents: 0, is_late_shipment: false, has_damaged_in_transit_refund: false, review_rating: 3}
+      - input: ref('stg_kestrelloom__sellers')
+        rows:
+          - {seller_id: S_GOOD, shop_name: 'Good Kiln', region: west, primary_category: ceramics, avg_response_hours: 2.40}
+          - {seller_id: S_RISK, shop_name: 'Midwest Kiln', region: midwest, primary_category: ceramics, avg_response_hours: 12.00}
+      - input: ref('int_seller_tier_history')
+        rows:
+          - {seller_id: S_GOOD, seller_tier: star, valid_from: '2025-01-01 00:00:00', valid_to: '9999-12-31 00:00:00'}
+          - {seller_id: S_RISK, seller_tier: standard, valid_from: '2025-01-01 00:00:00', valid_to: '2026-10-15 00:00:00'}
+          - {seller_id: S_RISK, seller_tier: at_risk, valid_from: '2026-10-15 00:00:00', valid_to: '9999-12-31 00:00:00'}
+    expect:
+      rows:
+        - {seller_id: S_GOOD, month_start: '2026-10-01', seller_tier: star, late_shipment_rate: 0.0000, refund_rate: 0.0000, avg_review_rating: 5.00, health_score: 99.00, health_band: healthy}
+        - {seller_id: S_RISK, month_start: '2026-10-01', seller_tier: at_risk, late_shipment_rate: 0.5000, refund_rate: 0.5000, avg_review_rating: 2.00, health_score: 11.25, health_band: critical}
+
+  - name: buyer_cohorts_compute_retention_and_cumulative_gmv
+    description: >-
+      Verifies month-0 and month-1 cohort retention rates and cumulative GMV
+      per initially acquired cohort buyer.
+    model: mart_buyer_cohorts
+    given:
+      - input: ref('fct_orders')
+        rows:
+          - {buyer_id: B1, first_order_month: '2026-01-01', order_month: '2026-01-01', gmv_cents: 10000}
+          - {buyer_id: B2, first_order_month: '2026-01-01', order_month: '2026-01-01', gmv_cents: 6000}
+          - {buyer_id: B1, first_order_month: '2026-01-01', order_month: '2026-02-01', gmv_cents: 4000}
+    expect:
+      rows:
+        - {cohort_month: '2026-01-01', months_since_first_order: 0, cohort_buyers: 2, retained_buyers: 2, retention_rate: 1.0000, cohort_gmv_usd: 160.00, cumulative_gmv_usd: 160.00, cumulative_gmv_per_buyer_usd: 80.00}
+        - {cohort_month: '2026-01-01', months_since_first_order: 1, cohort_buyers: 2, retained_buyers: 1, retention_rate: 0.5000, cohort_gmv_usd: 40.00, cumulative_gmv_usd: 200.00, cumulative_gmv_per_buyer_usd: 100.00}

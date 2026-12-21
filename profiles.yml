@@ -1,0 +1,29 @@
+marketplace_analytics:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'marketplace.duckdb') }}"
+      schema: main
+      threads: 4
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'dummy_account') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'dummy_user') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', 'dummy_password') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'ANALYTICS_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'ANALYTICS_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'KESTRELLOOM') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'MARKETPLACE') }}"
+      threads: 4
+    snowflake_keypair:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'dummy_account') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'dummy_user') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '/path/to/rsa_key.p8') }}"
+      private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'ANALYTICS_ROLE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'ANALYTICS_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'KESTRELLOOM') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'MARKETPLACE') }}"
+      threads: 4

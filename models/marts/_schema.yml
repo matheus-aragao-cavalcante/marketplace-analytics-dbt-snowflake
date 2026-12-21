@@ -1,0 +1,749 @@
+models:
+  - name: fct_order_items
+    description: >-
+      Item-grain marketplace revenue fact table for non-cancelled orders with
+      effective-dated category take rates, proportional fee reversals on refunds,
+      and net revenue.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_item_id
+        description: Unique order line-item identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Parent marketplace order identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: buyer_id
+        description: Buyer account identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: seller_id
+        description: Fulfilling seller studio identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: listing_id
+        description: Purchased catalog listing identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: order_created_at
+        description: UTC timestamp of order placement.
+        data_type: timestamp
+        constraints: [{type: not_null}]
+      - name: order_date
+        description: UTC calendar date of order placement.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: order_month
+        description: First calendar date of the order month.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: order_status
+        description: Lifecycle status of the parent order.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [completed, refunded, partially_refunded]
+      - name: category
+        description: Handmade product category of the item.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: seller_region
+        description: Fulfillment region of the seller studio.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: buyer_region
+        description: Geographic region of the buyer.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: quantity
+        description: Units purchased on this line item.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: unit_price_cents
+        description: Unit merchandise price in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_cents
+        description: Gross merchandise value in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: fee_schedule_id
+        description: Effective-dated fee schedule matched on order_date.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: applied_take_rate
+        description: Commission take rate valid on order_date.
+        data_type: decimal(6,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: platform_fee_cents
+        description: Commission fee in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refund_cents
+        description: Refunded merchandise value in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: net_revenue_cents
+        description: Platform fee net of refunded fee reversal in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_usd
+        description: Gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: platform_fee_usd
+        description: Platform commission fee in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: refund_usd
+        description: Refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: net_revenue_usd
+        description: Net platform revenue in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: is_damaged_in_transit_refund
+        description: True when this line item received a damaged_in_transit refund.
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: primary_refund_reason
+        description: Refund reason code if the item was refunded, otherwise null.
+        data_type: varchar
+
+  - name: fct_orders
+    description: >-
+      Order-grain marketplace fact table for non-cancelled orders combining
+      item-level GMV, effective-dated fees, refunds, settled payments, shipment
+      SLA status, buyer reviews, and repeat-order sequencing. Serves as the
+      primary MetricFlow semantic model.
+    config:
+      contract:
+        enforced: true
+    semantic_model:
+      enabled: true
+      name: marketplace_orders
+    agg_time_dimension: order_date
+    columns:
+      - name: order_id
+        description: Unique marketplace order identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        entity: {type: primary, name: marketplace_order}
+        data_tests: [unique, not_null]
+      - name: buyer_id
+        description: Buyer account identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        entity: {type: foreign, name: buyer}
+        data_tests: [not_null]
+      - name: seller_id
+        description: Fulfilling artisan studio identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        entity: {type: foreign, name: seller}
+        data_tests: [not_null]
+      - name: order_created_at
+        description: UTC timestamp of order placement.
+        data_type: timestamp
+        constraints: [{type: not_null}]
+      - name: order_date
+        description: UTC calendar date of order placement.
+        data_type: date
+        constraints: [{type: not_null}]
+        granularity: day
+        dimension: {type: time}
+        data_tests: [not_null]
+      - name: order_month
+        description: First calendar date of the order month.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: order_status
+        description: Order lifecycle status excluding cancelled orders.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        dimension: {type: categorical}
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [completed, refunded, partially_refunded]
+      - name: seller_region
+        description: Fulfillment region of the seller studio.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        dimension: {type: categorical}
+      - name: primary_category
+        description: Primary handmade goods category of the order.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        dimension: {type: categorical}
+      - name: item_count
+        description: Number of distinct line items in the order.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: units_sold
+        description: Total item units purchased in the order.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: shipping_cents
+        description: Shipping fee billed to buyer in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_cents
+        description: Order gross merchandise value in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: platform_fee_cents
+        description: Total commission fee across order items in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refund_cents
+        description: Total merchandise value refunded in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: net_revenue_cents
+        description: Net platform commission revenue in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: captured_payment_cents
+        description: Total settled captured payment amount in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refunded_payment_cents
+        description: Total settled refunded payment amount in integer USD cents.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_usd
+        description: Order gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: platform_fee_usd
+        description: Order commission fee in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: refund_usd
+        description: Order refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: net_revenue_usd
+        description: Order net revenue in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+      - name: effective_take_rate
+        description: Order commission fee divided by order GMV.
+        data_type: decimal(10,4)
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: carrier
+        description: Parcel carrier used to ship the order.
+        data_type: varchar
+      - name: shipped_at
+        description: UTC timestamp of carrier handoff.
+        data_type: timestamp
+      - name: delivered_at
+        description: UTC timestamp of delivery when completed within the reporting window.
+        data_type: timestamp
+      - name: is_late_shipment
+        description: True when the order missed its shipping SLA.
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: review_rating
+        description: Buyer star rating (1 to 5), null if unreviewed.
+        data_type: integer
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: has_damaged_in_transit_refund
+        description: True when at least one item in the order was refunded as damaged_in_transit.
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: buyer_order_number
+        description: Chronological 1-based sequence number of this order for the buyer.
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: first_order_month
+        description: Cohort month of the buyer's first valid marketplace order.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: is_repeat_order
+        description: True when buyer_order_number > 1.
+        data_type: boolean
+        constraints: [{type: not_null}]
+        dimension: {type: categorical}
+    metrics:
+      - name: gmv
+        label: "Gross Merchandise Value (USD)"
+        description: "Total gross merchandise value across valid marketplace orders."
+        type: simple
+        agg: sum
+        expr: "gmv_usd"
+      - name: platform_fees
+        label: "Platform Fees (USD)"
+        description: "Total commission fees assessed at order-date category take rates."
+        type: simple
+        agg: sum
+        expr: "platform_fee_usd"
+      - name: net_revenue
+        label: "Net Revenue (USD)"
+        description: "Total platform commission revenue net of refunded fee reversals."
+        type: simple
+        agg: sum
+        expr: "net_revenue_usd"
+      - name: refunded_gmv
+        label: "Refunded GMV (USD)"
+        description: "Total merchandise value refunded to buyers."
+        type: simple
+        agg: sum
+        expr: "refund_usd"
+      - name: orders_count
+        label: "Orders"
+        description: "Count of non-cancelled marketplace orders."
+        type: simple
+        agg: count
+        expr: "order_id"
+      - name: active_buyers
+        label: "Active Buyers"
+        description: "Distinct buyers placing at least one valid marketplace order."
+        type: simple
+        agg: count_distinct
+        expr: "buyer_id"
+
+  - name: mart_marketplace_monthly
+    description: >-
+      Monthly executive marketplace scorecard summarizing GMV, orders, AOV,
+      effective take rate, net revenue, refund rate, active buyers, active
+      sellers, and repeat buyer rate.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: month_start
+        description: First UTC calendar date of the reporting month.
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: orders_count
+        description: Non-cancelled marketplace orders placed during the month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_usd
+        description: Monthly gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: aov_usd
+        description: Average order value (GMV / orders) in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: platform_fee_usd
+        description: Gross monthly platform commission fees in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: take_rate
+        description: Effective monthly take rate (platform_fee_usd / gmv_usd).
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: refund_usd
+        description: Monthly refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refund_rate
+        description: Share of monthly GMV refunded to buyers.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: net_revenue_usd
+        description: Monthly net platform revenue after refunded fee reversals in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: active_buyers
+        description: Distinct buyers placing at least one valid order during the month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: active_sellers
+        description: Distinct sellers fulfilling at least one valid order during the month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: repeat_buyers
+        description: Distinct active buyers in the month who placed a repeat order.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: repeat_buyer_rate
+        description: Share of monthly active buyers who placed a repeat order.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_seller_health
+    description: >-
+      Monthly seller operational scorecard combining late shipment rate, GMV
+      refund rate, buyer review ratings, message response time, composite health
+      score (0-100), health band, and point-in-time SCD2 seller tier.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [seller_id, month_start]
+    columns:
+      - name: seller_id
+        description: Unique seller studio identifier.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: month_start
+        description: First calendar date of the reporting month.
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: shop_name
+        description: Seller studio display name.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: region
+        description: Fulfillment region of the seller studio.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: primary_category
+        description: Primary handmade goods category of the seller studio.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: seller_tier
+        description: Point-in-time SCD2 seller tier valid at month-end.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [new, standard, star, at_risk]
+      - name: orders_count
+        description: Non-cancelled orders fulfilled by the seller in the month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_usd
+        description: Seller monthly gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refund_usd
+        description: Seller monthly refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: late_shipment_rate
+        description: Share of seller monthly orders shipped past promised SLA.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: refund_rate
+        description: Share of seller monthly GMV refunded.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: damaged_in_transit_order_rate
+        description: Share of seller monthly orders with a damaged_in_transit refund.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: reviewed_orders_count
+        description: Number of seller monthly orders that received a buyer review.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: avg_review_rating
+        description: Average buyer star rating for the seller in the month (null if unreviewed).
+        data_type: decimal(4,2)
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: avg_response_hours
+        description: Rolling average seller buyer-inquiry response time in hours.
+        data_type: decimal(6,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: health_score
+        description: Composite 0-to-100 seller operational health score.
+        data_type: decimal(5,2)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: health_band
+        description: Operational action band derived from health_score.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [healthy, watch, critical]
+
+  - name: mart_buyer_cohorts
+    description: >-
+      First-order-month buyer cohort retention and cumulative GMV per cohort
+      buyer across months since first order.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [cohort_month, months_since_first_order]
+    columns:
+      - name: cohort_month
+        description: Calendar month of each buyer's first valid marketplace order.
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: months_since_first_order
+        description: Zero-based integer offset in calendar months since cohort_month.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests: [not_null, non_negative]
+      - name: cohort_buyers
+        description: Total distinct buyers acquired in cohort_month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: retained_buyers
+        description: Distinct buyers from cohort_month active in this offset month.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: retention_rate
+        description: Share of cohort_buyers active in this offset month.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: cohort_gmv_usd
+        description: Gross merchandise value spent by the cohort in this offset month.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: cumulative_gmv_usd
+        description: Cumulative gross merchandise value spent by the cohort through this offset month.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: cumulative_gmv_per_buyer_usd
+        description: Cumulative gross merchandise value divided by initial cohort_buyers.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+
+  - name: mart_category_performance
+    description: >-
+      Category-by-region commercial and quality scorecard comparing full 24-month
+      GMV, take rate, and refund rate against trailing 3-month refund shifts,
+      breakage share, late shipments, and review ratings.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns: [category, region]
+    columns:
+      - name: category
+        description: Handmade product category.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: region
+        description: Seller fulfillment region.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: orders_count
+        description: Distinct valid orders containing items in this category and region.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: items_sold
+        description: Total item units sold over the full window.
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: gmv_usd
+        description: Total 24-month gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: platform_fee_usd
+        description: Total 24-month platform commission fees in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: refund_usd
+        description: Total 24-month refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: net_revenue_usd
+        description: Total 24-month net revenue in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: take_rate
+        description: Effective 24-month take rate (platform_fee_usd / gmv_usd).
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: refund_rate
+        description: Overall 24-month refund rate (refund_usd / gmv_usd).
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: last_3m_gmv_usd
+        description: Trailing 3-month gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: last_3m_refund_usd
+        description: Trailing 3-month refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: prior_gmv_usd
+        description: Baseline (prior 21-month) gross merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: prior_refund_usd
+        description: Baseline (prior 21-month) refunded merchandise value in USD.
+        data_type: decimal(18,2)
+        constraints: [{type: not_null}]
+        data_tests: [non_negative]
+      - name: prior_refund_rate
+        description: Baseline (prior 21-month) refund rate.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: last_3m_refund_rate
+        description: Trailing 3-month refund rate.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: refund_rate_delta_pp
+        description: Percentage-point change in refund rate (last 3M minus prior baseline).
+        data_type: decimal(10,2)
+        constraints: [{type: not_null}]
+      - name: damaged_in_transit_share_last_3m
+        description: Share of trailing 3-month refunded USD caused by damaged_in_transit.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: late_shipment_rate_last_3m
+        description: Share of trailing 3-month orders that missed their shipping SLA.
+        data_type: decimal(10,4)
+        constraints: [{type: not_null}]
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: avg_review_rating_last_3m
+        description: Average buyer star rating over the trailing 3 months.
+        data_type: decimal(4,2)
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 5

@@ -1,0 +1,19 @@
+metrics:
+  - name: take_rate
+    label: Effective Take Rate
+    description: Marketplace commission fees divided by gross merchandise value.
+    type: ratio
+    numerator: platform_fees
+    denominator: gmv
+  - name: refund_rate
+    label: GMV Refund Rate
+    description: Refunded merchandise value divided by gross merchandise value.
+    type: ratio
+    numerator: refunded_gmv
+    denominator: gmv
+  - name: avg_order_value
+    label: Average Order Value (USD)
+    description: Gross merchandise value divided by non-cancelled order count.
+    type: ratio
+    numerator: gmv
+    denominator: orders_count

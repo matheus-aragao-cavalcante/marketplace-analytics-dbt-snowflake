@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-validate:
+    name: Generate Data, dbt Build (DuckDB), KPIs, Assets & Snowflake Parse
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate deterministic synthetic seeds
+        run: python data_gen/generate.py --seed 42 --output-dir seeds
+
+      - name: Parse dbt project on DuckDB (deprecations as errors)
+        run: |
+          dbt parse --profiles-dir . --target duckdb --no-partial-parse \
+            --show-all-deprecations --warn-error-options '{"error": ["Deprecations"]}'
+
+      - name: Build and test dbt project on DuckDB
+        run: dbt build --profiles-dir . --target duckdb
+
+      - name: Log rendered Snowflake Semantic View DDL (dry run)
+        run: dbt run-operation create_semantic_view --profiles-dir . --target duckdb
+
+      - name: Verify Snowflake DMF macro is a safe no-op on DuckDB
+        run: dbt run-operation attach_snowflake_dmfs --profiles-dir . --target duckdb
+
+      - name: Extract KPIs from DuckDB build
+        run: python scripts/kpis.py --warehouse marketplace.duckdb --manifest target/manifest.json --output docs/kpis.json
+
+      - name: Render theme-aware SVG README assets
+        run: python scripts/render_readme_assets.py --kpis docs/kpis.json --output-dir docs/assets
+
+      - name: Parse dbt project for Snowflake target (offline with dummy env vars)
+        env:
+          SNOWFLAKE_ACCOUNT: ci_account
+          SNOWFLAKE_USER: ci_user
+          SNOWFLAKE_PASSWORD: ci_password
+          SNOWFLAKE_ROLE: ANALYTICS_ROLE
+          SNOWFLAKE_WAREHOUSE: ANALYTICS_WH
+          SNOWFLAKE_DATABASE: KESTRELLOOM
+          SNOWFLAKE_SCHEMA: MARKETPLACE
+        run: |
+          dbt parse --profiles-dir . --target snowflake --no-partial-parse \
+            --show-all-deprecations --warn-error-options '{"error": ["Deprecations"]}'
+
+      - name: Upload KPI snapshot and rendered SVG assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: kpis-and-assets
+          path: |
+            docs/kpis.json
+            docs/assets/*.svg
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,380 @@
+models:
+  - name: stg_kestrelloom__sellers
+    description: Standardized artisan seller studios with current tier and response SLA attributes.
+    columns:
+      - name: seller_id
+        description: Unique identifier for the seller studio.
+        data_tests: [unique, not_null]
+      - name: shop_name
+        description: Public marketplace display name of the artisan studio.
+        data_tests: [not_null]
+      - name: region
+        description: Geographic fulfillment region of the seller studio.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [northeast, midwest, south, west]
+      - name: primary_category
+        description: Primary handmade goods category produced by the studio.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ceramics, textiles, woodwork, jewelry, leathercraft, paper_goods, glassware, home_decor]
+      - name: current_tier
+        description: Current marketplace seller tier.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [new, standard, star, at_risk]
+      - name: avg_response_hours
+        description: Rolling average seller message response time in hours.
+        data_tests: [not_null, non_negative]
+      - name: joined_at
+        description: UTC timestamp when the seller onboarded to Kestrelloom Market.
+        data_tests: [not_null]
+      - name: tier_updated_at
+        description: UTC timestamp of the seller's most recent tier transition.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__seller_tier_changes
+    description: Historical audit log of seller tier transitions across the 24-month window.
+    columns:
+      - name: tier_change_id
+        description: Unique identifier for each seller tier change event.
+        data_tests: [unique, not_null]
+      - name: seller_id
+        description: Seller whose tier changed.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__sellers')
+                field: seller_id
+      - name: tier
+        description: Seller tier effective as of effective_at.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [new, standard, star, at_risk]
+      - name: effective_at
+        description: UTC timestamp when the tier became effective.
+        data_tests: [not_null]
+      - name: reason
+        description: Operational reason for the tier change.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__buyers
+    description: Standardized marketplace buyer accounts and acquisition channels.
+    columns:
+      - name: buyer_id
+        description: Unique identifier for the buyer account.
+        data_tests: [unique, not_null]
+      - name: region
+        description: Geographic region of the buyer.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [northeast, midwest, south, west]
+      - name: acquisition_channel
+        description: Marketing channel credited for buyer registration.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [organic, instagram, pinterest, referral, newsletter]
+      - name: created_at
+        description: UTC timestamp of buyer account creation.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__listings
+    description: Handmade product catalog listings published by artisan sellers.
+    columns:
+      - name: listing_id
+        description: Unique identifier for the marketplace listing.
+        data_tests: [unique, not_null]
+      - name: seller_id
+        description: Seller studio owning the listing.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__sellers')
+                field: seller_id
+      - name: category
+        description: Handmade goods category of the listing.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ceramics, textiles, woodwork, jewelry, leathercraft, paper_goods, glassware, home_decor]
+      - name: title
+        description: Product listing title.
+        data_tests: [not_null]
+      - name: unit_price_cents
+        description: Current list price in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: created_at
+        description: UTC timestamp when the listing was published.
+        data_tests: [not_null]
+      - name: is_active
+        description: Whether the listing is currently available for purchase.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__orders
+    description: Order-level marketplace transactions including completed, refunded, and cancelled orders.
+    columns:
+      - name: order_id
+        description: Unique marketplace order identifier.
+        data_tests: [unique, not_null]
+      - name: buyer_id
+        description: Buyer who placed the order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__buyers')
+                field: buyer_id
+      - name: seller_id
+        description: Artisan studio fulfilling the order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__sellers')
+                field: seller_id
+      - name: order_created_at
+        description: UTC timestamp when the order was placed.
+        data_tests: [not_null]
+      - name: order_date
+        description: UTC calendar date of order placement.
+        data_tests: [not_null]
+      - name: order_month
+        description: First calendar date of the order month.
+        data_tests: [not_null]
+      - name: order_status
+        description: Order lifecycle status.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [completed, refunded, partially_refunded, cancelled]
+      - name: shipping_cents
+        description: Buyer shipping charge in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: currency
+        description: ISO 4217 currency code.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [USD]
+
+  - name: stg_kestrelloom__order_items
+    description: Order line items with computed gross merchandise value in integer USD cents.
+    columns:
+      - name: order_item_id
+        description: Unique order line-item identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Parent marketplace order identifier.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__orders')
+                field: order_id
+      - name: listing_id
+        description: Catalog listing purchased on this line item.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__listings')
+                field: listing_id
+      - name: category
+        description: Handmade goods category of the line item.
+        data_tests: [not_null]
+      - name: quantity
+        description: Number of units purchased on this line item.
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 100
+      - name: unit_price_cents
+        description: Unit merchandise price at order time in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: item_gmv_cents
+        description: Gross line-item merchandise value (quantity * unit_price_cents).
+        data_tests: [not_null, non_negative]
+
+  - name: stg_kestrelloom__payments
+    description: Payment capture and refund settlement records per order.
+    columns:
+      - name: payment_id
+        description: Unique payment transaction identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order associated with the payment transaction.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__orders')
+                field: order_id
+      - name: payment_type
+        description: Direction of funds movement (captured or refunded).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [captured, refunded]
+      - name: amount_cents
+        description: Unsigned payment amount in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: payment_status
+        description: Settlement outcome of the payment transaction.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [settled, failed]
+      - name: processed_at
+        description: UTC timestamp when the payment settled or failed.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__refunds
+    description: Item-level refund ledger with standardized reason codes.
+    columns:
+      - name: refund_id
+        description: Unique refund event identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order associated with the refund.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__orders')
+                field: order_id
+      - name: order_item_id
+        description: Order item refunded.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__order_items')
+                field: order_item_id
+      - name: refund_amount_cents
+        description: Refunded merchandise amount in integer USD cents.
+        data_tests: [not_null, non_negative]
+      - name: reason_code
+        description: Root-cause code recorded for the refund.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [damaged_in_transit, not_as_described, late_delivery, buyer_remorse, wrong_item]
+      - name: refunded_at
+        description: UTC timestamp when the refund was issued.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__shipments
+    description: Fulfillment shipment records with SLA timestamps and late-shipment indicator.
+    columns:
+      - name: shipment_id
+        description: Unique shipment identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order fulfilled by this shipment.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__orders')
+                field: order_id
+      - name: carrier
+        description: Parcel carrier fulfilling the shipment.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [usps, ups, fedex, regional_parcel]
+      - name: promised_ship_by
+        description: SLA deadline for carrier handoff.
+        data_tests: [not_null]
+      - name: shipped_at
+        description: UTC timestamp when the seller handed the parcel to the carrier.
+        data_tests: [not_null]
+      - name: delivered_at
+        description: UTC timestamp of parcel delivery (null if still in transit at reporting cutoff).
+      - name: is_late
+        description: True when the order missed its promised shipping SLA.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__reviews
+    description: Buyer post-delivery order reviews on a 1-to-5 star scale.
+    columns:
+      - name: review_id
+        description: Unique buyer review identifier.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Reviewed marketplace order.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_kestrelloom__orders')
+                field: order_id
+      - name: buyer_id
+        description: Buyer who submitted the review.
+        data_tests: [not_null]
+      - name: seller_id
+        description: Seller studio reviewed.
+        data_tests: [not_null]
+      - name: rating
+        description: Star rating from 1 (lowest) to 5 (highest).
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: reviewed_at
+        description: UTC timestamp when the review was submitted.
+        data_tests: [not_null]
+
+  - name: stg_kestrelloom__fee_schedule
+    description: Effective-dated commission take-rate schedule by handmade category.
+    columns:
+      - name: fee_schedule_id
+        description: Unique identifier for the fee schedule interval.
+        data_tests: [unique, not_null]
+      - name: category
+        description: Product category governed by this take rate.
+        data_tests: [not_null]
+      - name: take_rate
+        description: Commission take rate expressed as a decimal proportion (e.g., 0.1200 = 12%).
+        data_tests:
+          - not_null
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 0.5
+      - name: effective_from
+        description: Inclusive start date of the fee schedule interval.
+        data_tests: [not_null]
+      - name: effective_to
+        description: Inclusive end date of the fee schedule interval (2099-12-31 when open-ended).
+        data_tests: [not_null]
+      - name: is_current_schedule
+        description: True when this interval is the open-ended current schedule for its category.
+        data_tests: [not_null]
